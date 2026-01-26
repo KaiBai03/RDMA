@@ -1,8 +1,3 @@
-# RDMA 基础示例代码
-
-这是一个最基础的双节点单向收发读写的RDMA示例学习代码，支持包括CM建链、verbs收发、RDMA远程读写等核心功能。
-保证让只懂最基础的 C++ 语言的萌新也能快速入门RDMA的全部核心功能实现
-
 ## 功能特性
 
 - **CM建链**：使用RDMA CM (Connection Manager) 建立可靠连接
@@ -26,41 +21,22 @@ make
 **服务端模式**：
 
 ```bash
-# 使用默认配置（IP: 10.0.0.53, 端口: 65533）
-./main server
 
-# 指定IP和端口
-./main server 192.168.100.225 52000
+# 指定服务器监听IP和端口 
+# ./main server [ip] [port]
+./main server 10.0.0.55 65533
 ```
 
 **客户端模式**：
 
 ```bash
-# 使用默认配置（连接至10.0.0.53:65533）
-./main client
-
 # 指定目标服务器IP和端口
-./main client 192.168.100.223 52000
+./main client 10.0.0.55 65533
 ```
-
 ### 运行顺序
 
 1. 首先在一个节点上启动服务端：`./main server`
 2. 然后在另一个节点上启动客户端：`./main client`
-
-## 代码结构
-
-```
-rdma_test/
-├── main.cpp          # 主程序，支持命令行参数
-├── client.cpp        # 客户端实现
-├── client.hpp        # 客户端头文件
-├── server.cpp        # 服务端实现
-├── server.hpp        # 服务端头文件
-├── common.hpp        # 公共定义和结构体
-├── CMakeLists.txt    # 构建配置
-└── README.md         # 本文档
-```
 
 ## 核心API流程
 
