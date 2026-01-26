@@ -32,7 +32,8 @@ static std::atomic<bool> server_running{false};
 // 使用 protobuf 类型的 shared_ptr 队列
 static std::queue<std::shared_ptr<rdma_proto::TaskUnit>> task_q;
 static std::queue<std::shared_ptr<rdma_proto::ResultUnit>> result_q;
-static std::mutex q_mutex;
+static std::mutex task_q_mutex;
+static std::mutex result_q_mutex;
 static std::condition_variable q_cv;
 
 // 缓冲池
@@ -78,7 +79,7 @@ void push_task_to_server_queue_proto(const rdma_proto::TaskUnit &t)
 {
     auto tu = std::make_shared<rdma_proto::TaskUnit>(t);
     {
-        std::lock_guard<std::mutex> lk(q_mutex);
+        std::lock_guard<std::mutex> lk(task_q_mutex);
         task_q.push(tu);
     }
     q_cv.notify_one();
@@ -86,7 +87,7 @@ void push_task_to_server_queue_proto(const rdma_proto::TaskUnit &t)
 
 bool server_try_pop_result_unit(rdma_proto::ResultUnit &out)
 {
-    std::lock_guard<std::mutex> lk(q_mutex);
+    std::lock_guard<std::mutex> lk(result_q_mutex);
     if (result_q.empty())
     {
         return false;
@@ -98,7 +99,7 @@ bool server_try_pop_result_unit(rdma_proto::ResultUnit &out)
 
 std::size_t server_result_queue_size()
 {
-    std::lock_guard<std::mutex> lk(q_mutex);
+    std::lock_guard<std::mutex> lk(result_q_mutex);
     return result_q.size();
 }
 
@@ -378,7 +379,7 @@ string receive()
                 // 将来自客户端的 JOB_PARAM 视为“请求任务”
                 std::shared_ptr<rdma_proto::TaskUnit> tu = nullptr;
                 {
-                    std::lock_guard<std::mutex> lk(q_mutex);
+                    std::lock_guard<std::mutex> lk(task_q_mutex);
                     if (!task_q.empty())
                     {
                         tu = task_q.front();
@@ -431,7 +432,7 @@ string receive()
                     {
                         std::cout << "[server] 发送 task_unit 失败: " << sret << std::endl;
                         // 如果发送失败，将任务重新放回队列
-                        std::lock_guard<std::mutex> lk(q_mutex);
+                        std::lock_guard<std::mutex> lk(task_q_mutex);
                         task_q.push(tu);
                     }
                     else
@@ -449,7 +450,7 @@ string receive()
             {
                 auto rptr = std::make_shared<rdma_proto::ResultUnit>(env.result_unit());
                 {
-                    std::lock_guard<std::mutex> lk(q_mutex);
+                    std::lock_guard<std::mutex> lk(result_q_mutex);
                     result_q.push(rptr);
                 }
                 std::cout << "[server] 收到 result_unit job=" << rptr->job_id() << " unit=" << rptr->unit_id() << std::endl;
@@ -459,7 +460,7 @@ string receive()
                 // 如果客户端误发 TASK_UNIT 给服务器，我们也接受并放入 task_q
                 auto tptr = std::make_shared<rdma_proto::TaskUnit>(env.task_unit());
                 {
-                    std::lock_guard<std::mutex> lk(q_mutex);
+                    std::lock_guard<std::mutex> lk(task_q_mutex);
                     task_q.push(tptr);
                 }
                 std::cout << "[server] 收到来自客户端的 task_unit job=" << tptr->job_id() << " unit=" << tptr->unit_id() << std::endl;
